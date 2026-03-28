@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>神猜手 · 数字大挑战</title>
+    <!-- canvas-confetti 轻量礼花库 (CDN，带fallback) -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background: linear-gradient(145deg, #1a2a3a 0%, #0f1a24 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Segoe UI', 'PingFang SC', Roboto, 'Helvetica Neue', system-ui, -apple-system, sans-serif;
+            padding: 20px;
+        }
+
+        /* 游戏主卡片 —— 完美适配手机 & iPad */
+        .game-card {
+            max-width: 600px;
+            width: 100%;
+            margin: 0 auto;
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(0px);
+            border-radius: 64px 48px 64px 48px;
+            box-shadow: 0 25px 45px rgba(0, 0, 0, 0.3), 0 0 0 1px rgba(255, 255, 255, 0.2);
+            overflow: hidden;
+            transition: all 0.2s ease;
+        }
+
+        /* 头部规则区域 */
+        .rule-area {
+            background: #ffd966;
+            background: linear-gradient(135deg, #ffe6a3, #ffc107);
+            padding: 20px 24px;
+            border-bottom: 4px solid #ffa000;
+        }
+
+        .rule-title {
+            font-size: 1.8rem;
+            font-weight: 800;
+            color: #2d2f36;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            letter-spacing: -0.5px;
+        }
+
+        .rule-title span {
+            font-size: 2rem;
+        }
+
+        .rule-text {
+            font-size: 0.95rem;
+            background: rgba(0, 0, 0, 0.1);
+            padding: 12px 16px;
+            border-radius: 40px;
+            margin-top: 12px;
+            font-weight: 500;
+            color: #2c2b26;
+            backdrop-filter: blur(2px);
+        }
+
+        .rule-text p {
+            margin: 4px 0;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .badge {
+            background: #2d2f36;
+            color: #ffd966;
+            border-radius: 40px;
+            padding: 4px 12px;
+            font-size: 0.8rem;
+            font-weight: bold;
+            display: inline-block;
+        }
+
+        /* 游戏主体 */
+        .game-body {
+            padding: 24px 24px 32px;
+        }
+
+        /* 剩余次数 + 状态面板 */
+        .status-panel {
+            background: #f0f2f5;
+            border-radius: 60px;
+            padding: 12px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-bottom: 28px;
+            box-shadow: inset 0 1px 3px #0001, 0 4px 8px #0001;
+        }
+
+        .attempt-box {
+            background: #1e2a36;
+            padding: 8px 18px;
+            border-radius: 50px;
+            color: #ffd966;
+            font-weight: bold;
+            font-size: 1.3rem;
+        }
+
+        .attempt-box span {
+            font-size: 1.9rem;
+            font-weight: 800;
+            margin-right: 6px;
+            color: white;
+        }
+
+        .hint-text {
+            font-size: 1rem;
+            font-weight: 600;
+            background: white;
+            padding: 8px 16px;
+            border-radius: 40px;
+            color: #1e4663;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.1);
+        }
+
+        /* 输入区 */
+        .input-group {
+            display: flex;
+            gap: 12px;
+            margin: 20px 0 16px;
+            flex-wrap: wrap;
+        }
+
+        .guess-input {
+            flex: 3;
+            padding: 16px 20px;
+            font-size: 1.4rem;
+            font-weight: 600;
+            text-align: center;
+            border: 2px solid #e2e8f0;
+            border-radius: 60px;
+            background: white;
+            font-family: monospace;
+            letter-spacing: 2px;
+            transition: 0.2s;
+            outline: none;
+        }
+
+        .guess-input:focus {
+            border-color: #ffb347;
+            box-shadow: 0 0 0 3px rgba(255, 180, 71, 0.3);
+        }
+
+        button {
+            background: #2c3e50;
+            border: none;
+            padding: 0 28px;
+            border-radius: 60px;
+            font-weight: bold;
+            font-size: 1.1rem;
+            color: white;
+            cursor: pointer;
+            transition: 0.2s;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        button:active {
+            transform: scale(0.96);
+        }
+
+        .btn-guess {
+            background: linear-gradient(95deg, #f39c12, #e67e22);
+            flex: 1;
+            justify-content: center;
+            font-weight: 800;
+        }
+
+        .btn-reset {
+            background: #2c3e50;
+            flex: 0.7;
+            justify-content: center;
+            background: #34495e;
+        }
+
+        /* 历史记录 */
+        .history-area {
+            margin: 24px 0 20px;
+            background: #f8fafc;
+            border-radius: 32px;
+            padding: 12px 16px;
+        }
+
+        .history-title {
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: #4b5563;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .history-bubbles {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .history-badge {
+            background: white;
+            border-radius: 40px;
+            padding: 6px 14px;
+            font-weight: 600;
+            font-size: 0.9rem;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            border-left: 4px solid #ffb347;
+            font-family: monospace;
+        }
+
+        .history-badge.up {
+            border-left-color: #2ecc71;
+            background: #e9f7ef;
+        }
+
+        .history-badge.down {
+            border-left-color: #e67e22;
+            background: #feefe5;
+        }
+
+        /* 动态效果区 (动图 + 祝贺/鼓励语) */
+        .dynamic-area {
+            background: #ffffffdd;
+            backdrop-filter: blur(8px);
+            border-radius: 48px;
+            padding: 18px 20px;
+            margin-top: 20px;
+            text-align: center;
+            transition: all 0.3s ease;
+            border: 1px solid rgba(255,215,0,0.5);
+            min-height: 130px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .celebration-message {
+            font-size: 1.3rem;
+            font-weight: 800;
+            color: #d35400;
+            margin-bottom: 8px;
+            animation: bouncePop 0.5s ease;
+        }
+
+        .fail-message {
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: #2c3e50;
+        }
+
+        .encourage-text {
+            font-size: 1rem;
+            margin-top: 8px;
+            color: #1e6f5c;
+        }
+
+        /* 动态动图模拟 (跳动/旋转 表情动画 相当于动图效果) */
+        .animated-mascot {
+            font-size: 3.2rem;
+            display: inline-block;
+            animation: floatAndSpin 1.2s infinite ease;
+            margin: 5px 0;
+        }
+
+        .shake-cry {
+            animation: shakeSad 0.6s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+        }
+
+        @keyframes bouncePop {
+            0% { transform: scale(0.8); opacity: 0; }
+            80% { transform: scale(1.1); }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        @keyframes floatAndSpin {
+            0% { transform: translateY(0px) rotate(0deg);}
+            50% { transform: translateY(-8px) rotate(8deg);}
+            100% { transform: translateY(0px) rotate(0deg);}
+        }
+
+        @keyframes shakeSad {
+            0%,100% { transform: translateX(0);}
+            25% { transform: translateX(-5px);}
+            75% { transform: translateX(5px);}
+        }
+
+        .confetti-trigger {
+            pointer-events: none;
+        }
+
+        /* 禁用按钮样式 */
+        button:disabled {
+            opacity: 0.5;
+            transform: none;
+            cursor: not-allowed;
+        }
+
+        /* iPad 大屏优化 */
+        @media (min-width: 768px) {
+            .game-card {
+                border-radius: 80px 60px 80px 60px;
+            }
+            .guess-input {
+                font-size: 1.6rem;
+                padding: 18px 24px;
+            }
+            button {
+                font-size: 1.2rem;
+            }
+            .dynamic-area {
+                min-height: 150px;
+            }
+            .animated-mascot {
+                font-size: 4rem;
+            }
+        }
+
+        footer {
+            text-align: center;
+            font-size: 0.7rem;
+            padding: 16px 0 8px;
+            color: #7f8c8d;
+        }
+    </style>
+</head>
+<body>
+
+<div class="game-card">
+    <!-- 游戏规则开头区 -->
+    <div class="rule-area">
+        <div class="rule-title">
+            <span>🔢</span> 神猜手 · 数字猎场
+        </div>
+        <div class="rule-text">
+            <p>🎯 规则： 1 ~ 100 之间的整数</p>
+            <p>⚡ 机会： 仅限 <span class="badge">8 次</span> 挑战权</p>
+            <p>💡 每轮会提示“猜大了”或“猜小了”，精准命中即获胜！</p>
+        </div>
+    </div>
+
+    <div class="game-body">
+        <!-- 状态栏 剩余次数 + 实时提示 -->
+        <div class="status-panel">
+            <div class="attempt-box">
+                <span id="attemptCount">8</span> 次机会
+            </div>
+            <div class="hint-text" id="liveHint">
+                🤔 输入你的第一直觉
+            </div>
+        </div>
+
+        <!-- 输入和按钮区 -->
+        <div class="input-group">
+            <input type="number" id="guessInput" class="guess-input" placeholder="1~100" min="1" max="100" step="1" inputmode="numeric">
+            <button id="guessBtn" class="btn-guess">🎲 猜！</button>
+            <button id="resetBtn" class="btn-reset">🔄 新的一局</button>
+        </div>
+
+        <!-- 猜测历史记录 -->
+        <div class="history-area">
+            <div class="history-title">
+                📜 猜测轨迹 <span style="font-size:12px;">(数字旁⬆️大 ⬇️小)</span>
+            </div>
+            <div id="historyList" class="history-bubbles">
+                <span style="color:#94a3b8;">暂无记录，大胆尝试吧~</span>
+            </div>
+        </div>
+
+        <!-- 动态动画区 + 祝贺/鼓励语 -->
+        <div id="dynamicZone" class="dynamic-area">
+            <div class="animated-mascot" id="mascotEmoji">🤖✨</div>
+            <div id="dynamicMessage" style="font-weight:600; margin-top: 6px;">🎈 等待你的神之一手 🎈</div>
+        </div>
+        <footer>⚡ 冷静分析，8次机会逆转乾坤</footer>
+    </div>
+</div>
+
+<script>
+    // ---------- 游戏核心状态 ----------
+    let secretNumber = null;        // 神秘数字
+    let remainingAttempts = 8;      // 剩余次数
+    let guessesHistory = [];         // 存储 {number, result}  result: 'up' 猜大了, 'down' 猜小了, 'win' 胜利
+    let gameActive = true;           // 游戏是否进行中 (未结束/未胜利/未失败)
+    
+    // DOM 元素
+    const attemptSpan = document.getElementById('attemptCount');
+    const liveHintDiv = document.getElementById('liveHint');
+    const guessInput = document.getElementById('guessInput');
+    const guessBtn = document.getElementById('guessBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const historyContainer = document.getElementById('historyList');
+    const dynamicZone = document.getElementById('dynamicZone');
+    const dynamicMsgDiv = document.getElementById('dynamicMessage');
+    const mascotEmojiSpan = document.getElementById('mascotEmoji');
+    
+    // ---------- 辅助函数 ----------
+    function generateNewSecret() {
+        return Math.floor(Math.random() * 100) + 1;
+    }
+    
+    function updateAttemptUI() {
+        attemptSpan.innerText = remainingAttempts;
+    }
+    
+    function renderHistory() {
+        if (!historyContainer) return;
+        if (guessesHistory.length === 0) {
+            historyContainer.innerHTML = '<span style="color:#94a3b8;">暂无记录，大胆尝试吧~</span>';
+            return;
+        }
+        let html = '';
+        guessesHistory.forEach(item => {
+            let arrowIcon = '';
+            let extraClass = '';
+            if (item.result === 'up') {
+                arrowIcon = '⬆️ 大';
+                extraClass = 'up';
+            } else if (item.result === 'down') {
+                arrowIcon = '⬇️ 小';
+                extraClass = 'down';
+            } else if (item.result === 'win') {
+                arrowIcon = '🎉 命中';
+                extraClass = 'up';
+            }
+            html += `<div class="history-badge ${extraClass}">${item.number} ${arrowIcon}</div>`;
+        });
+        historyContainer.innerHTML = html;
+    }
+    
+    function setDynamicNeutral(message = "🎈 等待你的神之一手 🎈", emoji = "🤖✨") {
+        dynamicMsgDiv.innerHTML = message;
+        mascotEmojiSpan.innerHTML = emoji;
+        mascotEmojiSpan.style.animation = "floatAndSpin 1.2s infinite ease";
+        mascotEmojiSpan.classList.remove('shake-cry');
+        dynamicMsgDiv.classList.remove('celebration-message', 'fail-message');
+    }
+    
+    // 安全调用礼花 (兼容网络加载失败)
+    function safeConfetti(options) {
+        if (typeof canvasConfetti === 'function') {
+            try {
+                canvasConfetti(options);
+            } catch(e) { console.warn("礼花绘制失败", e); }
+        }
+    }
+    
+    // 胜利庆祝 (加强容错)
+    function celebrateWin(finalNumber) {
+        // 多重礼花效果 (即使失败也不影响主流程)
+        safeConfetti({ particleCount: 180, spread: 100, origin: { y: 0.6 }, startVelocity: 18, colors: ['#ffd966', '#f39c12', '#e67e22', '#2ecc71'] });
+        setTimeout(() => {
+            safeConfetti({ particleCount: 80, spread: 70, origin: { y: 0.4, x: 0.3 }, angle: 60 });
+            safeConfetti({ particleCount: 80, spread: 70, origin: { y: 0.4, x: 0.7 }, angle: 120 });
+        }, 150);
+        setTimeout(() => {
+            safeConfetti({ particleCount: 300, spread: 120, origin: { y: 0.5 }, startVelocity: 15, decay: 0.9 });
+        }, 300);
+        
+        // 动态区域豪华祝贺
+        dynamicMsgDiv.innerHTML = `🎉✨ 你太厉害了！这都被你猜中 ✨🎉<br>🏆 正确答案就是 ${finalNumber} 🏆`;
+        dynamicMsgDiv.classList.add('celebration-message');
+        mascotEmojiSpan.innerHTML = "🏆🎉🎊";
+        mascotEmojiSpan.style.animation = "floatAndSpin 0.5s infinite ease";
+        
+        // 额外祝贺语句
+        let congratsSpan = document.getElementById('tempCongrats');
+        if (!congratsSpan) {
+            congratsSpan = document.createElement('div');
+            congratsSpan.id = 'tempCongrats';
+            congratsSpan.className = 'encourage-text';
+            congratsSpan.style.marginTop = '10px';
+            congratsSpan.style.fontWeight = 'bold';
+            congratsSpan.style.fontSize = '1.2rem';
+            congratsSpan.innerHTML = "🎊 CONGRATULATIONS！ 🎊  🎇 天才玩家 🎇";
+            dynamicZone.appendChild(congratsSpan);
+            setTimeout(() => {
+                if (document.getElementById('tempCongrats')) document.getElementById('tempCongrats').remove();
+            }, 3500);
+        }
+        liveHintDiv.innerHTML = "🎉 天选之人！精准命中 🎉";
+    }
+    
+    function showFailure(finalAnswer) {
+        dynamicMsgDiv.innerHTML = `😭 很遗憾，正确答案为 ${finalAnswer} 😭<br>📢 下次要加油哦！ 胜利就在眼前 📢`;
+        dynamicMsgDiv.classList.add('fail-message');
+        mascotEmojiSpan.innerHTML = "😭💪✨";
+        mascotEmojiSpan.classList.add('shake-cry');
+        mascotEmojiSpan.style.animation = "shakeSad 0.6s cubic-bezier(0.36,0.07,0.19,0.97)";
+        
+        let encourageDiv = document.getElementById('encourageExtra');
+        if (!encourageDiv) {
+            encourageDiv = document.createElement('div');
+            encourageDiv.id = 'encourageExtra';
+            encourageDiv.className = 'encourage-text';
+            encourageDiv.style.marginTop = '12px';
+            encourageDiv.style.fontSize = '1rem';
+            encourageDiv.innerHTML = "🌟 重整旗鼓，再来一次！ 🌟";
+            dynamicZone.appendChild(encourageDiv);
+            setTimeout(() => {
+                if (document.getElementById('encourageExtra')) document.getElementById('encourageExtra').remove();
+            }, 4000);
+        }
+        liveHintDiv.innerHTML = `💔 机会用尽 · 正确答案 ${finalAnswer} · 别气馁 💔`;
+    }
+    
+    // 游戏结束 (优先禁用控件)
+    function endGame(win = false, finalNumber = null) {
+        gameActive = false;
+        guessBtn.disabled = true;
+        guessInput.disabled = true;
+        
+        if (win && finalNumber !== null) {
+            // 胜利时视觉庆祝已在外部调用，此处不再重复
+        } else if (!win && finalNumber !== null) {
+            showFailure(finalNumber);
+        }
+    }
+    
+    // 重置全部状态
+    function resetGame() {
+        secretNumber = generateNewSecret();
+        remainingAttempts = 8;
+        guessesHistory = [];
+        gameActive = true;
+        
+        guessBtn.disabled = false;
+        guessInput.disabled = false;
+        guessInput.value = '';
+        updateAttemptUI();
+        renderHistory();
+        liveHintDiv.innerHTML = "✨ 新的一局！1~100 猜中即荣耀 ✨";
+        setDynamicNeutral("🔄 游戏已重置，好运常伴！", "🎲🍀");
+        
+        // 清除临时元素
+        const extraRem = document.getElementById('encourageExtra');
+        if(extraRem) extraRem.remove();
+        const congratsRem = document.getElementById('tempCongrats');
+        if(congratsRem) congratsRem.remove();
+        
+        guessInput.focus();
+        console.log(`新游戏, 神秘数字: ${secretNumber} (调试)`);
+    }
+    
+    // 核心猜测逻辑
+    function handleGuess() {
+        if (!gameActive) {
+            liveHintDiv.innerHTML = "⛔ 游戏已经结束，请点击「新的一局」继续挑战！";
+            setDynamicNeutral("⛔ 游戏已收官，重置后再来一决高下吧", "🕹️");
+            return;
+        }
+        
+        let rawValue = guessInput.value.trim();
+        if (rawValue === "") {
+            liveHintDiv.innerHTML = "⚠️ 输入一个数字吧，1~100之间";
+            return;
+        }
+        let number = Number(rawValue);
+        if (isNaN(number) || !Number.isInteger(number) || number < 1 || number > 100) {
+            liveHintDiv.innerHTML = "❌ 请输入 1~100 的有效整数！";
+            guessInput.value = '';
+            return;
+        }
+        
+        // 重复数字检查
+        const alreadyGuessed = guessesHistory.some(item => item.number === number);
+        if (alreadyGuessed) {
+            liveHintDiv.innerHTML = `⏳ 数字 ${number} 你已经猜过啦！尝试其他数字，不消耗机会哦~`;
+            guessInput.value = '';
+            guessInput.focus();
+            return;
+        }
+        
+        // 胜利判定
+        if (number === secretNumber) {
+            // 先记录胜利历史
+            guessesHistory.push({ number: number, result: 'win' });
+            renderHistory();
+            updateAttemptUI();
+            
+            // 关键修正：先结束游戏（禁用控件），再播放庆祝（即使庆祝出错，游戏也已结束）
+            endGame(true, secretNumber);
+            celebrateWin(secretNumber);   // 独立庆祝，内部已做容错
+            return;
+        }
+        
+        // 未猜中：消耗次数
+        remainingAttempts--;
+        updateAttemptUI();
+        
+        let compareResult = '';
+        if (number > secretNumber) {
+            compareResult = 'up';
+            liveHintDiv.innerHTML = `📈 猜大了！ ${number} 比正确答案大，还剩 ${remainingAttempts} 次机会`;
+        } else {
+            compareResult = 'down';
+            liveHintDiv.innerHTML = `📉 猜小了！ ${number} 比正确答案小，还剩 ${remainingAttempts} 次机会`;
+        }
+        
+        guessesHistory.push({ number: number, result: compareResult });
+        renderHistory();
+        
+        // 次数归零则失败结束
+        if (remainingAttempts === 0) {
+            endGame(false, secretNumber);
+            return;
+        }
+        
+        // 未结束，维持活跃
+        setDynamicNeutral(`💪 还有 ${remainingAttempts} 次机会，保持冷静！`, "🧠✨");
+        guessInput.value = '';
+        guessInput.focus();
+        
+        // 清理残留的额外元素
+        const extraDiv = document.getElementById('encourageExtra');
+        if(extraDiv) extraDiv.remove();
+        const tempC = document.getElementById('tempCongrats');
+        if(tempC) tempC.remove();
+    }
+    
+    // 重置包装器
+    function resetGameWrapper() {
+        resetGame();
+    }
+    
+    // ---------- 初始化 ----------
+    function initGame() {
+        secretNumber = generateNewSecret();
+        remainingAttempts = 8;
+        guessesHistory = [];
+        gameActive = true;
+        updateAttemptUI();
+        renderHistory();
+        setDynamicNeutral("🎈 等待你的神之一手 🎈", "🤖✨");
+        liveHintDiv.innerHTML = "✨ 1~100 之间，8次机会，大胆猜吧 ✨";
+        guessBtn.disabled = false;
+        guessInput.disabled = false;
+        guessInput.value = '';
+        guessInput.focus();
+        
+        guessBtn.addEventListener('click', handleGuess);
+        resetBtn.addEventListener('click', resetGameWrapper);
+        guessInput.addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                if (guessBtn.disabled) return;
+                handleGuess();
+            }
+        });
+        
+        console.log(`游戏已启动，神秘数字（开发可见）: ${secretNumber}`);
+    }
+    
+    initGame();
+</script>
+</body>
+</html>
